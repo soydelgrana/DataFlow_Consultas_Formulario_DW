@@ -6,7 +6,7 @@ El script principal es `DataFlow_sitio_Formulario.py`. Lee la configuracion desd
 
 ## Alcance actual
 
-- Job por defecto: `sitio_formulario_37`
+- Job por defecto: `37`
 - El `job_name` puede pasarse por parametro al ejecutar el script
 - Credenciales MySQL esperadas: `mysql_sitio`
 - Credenciales SQL Server esperadas: `sqlserver_dataware`
@@ -98,12 +98,12 @@ Ese valor se usa para leer la configuracion desde `dbo.pipeline_settings`:
 get_pipeline_settings(job_name=job_name)
 ```
 
-Si no se informa el parametro, el script usa `sitio_formulario_37` como valor por defecto.
+Si no se informa el parametro, el script usa `37` como valor por defecto.
 
 Ejemplos:
 
 ```powershell
-python DataFlow_sitio_Formulario.py sitio_formulario_37
+python DataFlow_sitio_Formulario.py 37
 python DataFlow_sitio_Formulario.py
 ```
 
@@ -116,12 +116,12 @@ Para el job por defecto, el script busca este registro:
 ```sql
 SELECT tabla_origen, tabla_destino, query_select
 FROM dbo.pipeline_settings
-WHERE job_name = 'sitio_formulario_37';
+WHERE job_name = '37';
 ```
 
 Campos relevantes:
 
-- `job_name`: nombre del job recibido por parametro. Para el caso actual: `sitio_formulario_37`.
+- `job_name`: nombre del job recibido por parametro. Para el caso actual: `37`.
 - `tabla_origen`: referencia informativa del origen, por ejemplo `sitio.solicitudes`.
 - `tabla_destino`: tabla destino usada en el `TRUNCATE` e `INSERT`, por ejemplo `[dbo].[sitio_Formulario_37]`.
 - `query_select`: SELECT completo que se ejecuta en MySQL.
@@ -155,7 +155,7 @@ sqlcmd -S 10.240.89.145 -U Reporting -P Reporting -d DataWare -i setup_dataware_
 2. Verificar que existan los registros de configuracion:
 
 ```sql
-SELECT * FROM dbo.pipeline_settings WHERE job_name = 'sitio_formulario_37';
+SELECT * FROM dbo.pipeline_settings WHERE job_name = '37';
 SELECT * FROM dbo.connection_credentials WHERE name IN ('mysql_sitio', 'sqlserver_dataware');
 ```
 
@@ -168,7 +168,7 @@ pip install -r requirements.txt
 4. Ejecutar la migracion:
 
 ```powershell
-python DataFlow_sitio_Formulario.py sitio_formulario_37
+python DataFlow_sitio_Formulario.py 37
 ```
 
 Tambien se puede omitir el parametro cuando se quiere usar el job por defecto:

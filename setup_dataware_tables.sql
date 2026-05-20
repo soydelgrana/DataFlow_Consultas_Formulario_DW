@@ -70,7 +70,7 @@ GO
 
 INSERT INTO dbo.pipeline_settings (job_name, tabla_origen, tabla_destino, query_select, activo, descripcion)
 VALUES (
-    'sitio_formulario_37',
+    '37',
     'sitio.solicitudes',
     '[dbo].[sitio_Formulario_37]',
     N'SELECT

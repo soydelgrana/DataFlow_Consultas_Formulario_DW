@@ -18,7 +18,7 @@ import pymssql
 
 from config_db import get_pipeline_settings, get_mysql_credentials, get_sqlserver_credentials
 
-DEFAULT_JOB_NAME = "sitio_formulario_37"
+DEFAULT_JOB_NAME = "37"
 
 
 def cargar_configuracion(job_name):
