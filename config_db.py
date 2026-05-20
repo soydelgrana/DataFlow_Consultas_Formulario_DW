@@ -6,20 +6,47 @@ Requiere que exista en la base `DataWare` la tabla `dbo.pipeline_settings` con c
  - tabla_destino NVARCHAR(200)
  - query_select NVARCHAR(MAX)
 
-La conexión inicial a SQL Server usa credenciales hardcodeadas de bootstrap.
+La conexión inicial a SQL Server usa variables de entorno de bootstrap.
 """
+import os
+
 import pymssql
 
-SQLSERVER_DB_CONFIG = {
-    "server": "10.240.89.145",
-    "user": "Reporting",
-    "password": "Reporting",
-    "database": "DataWare",
+BOOTSTRAP_ENV_VARS = {
+    "server": "DATAWARE_BOOTSTRAP_SERVER",
+    "user": "DATAWARE_BOOTSTRAP_USER",
+    "password": "DATAWARE_BOOTSTRAP_PASSWORD",
+    "database": "DATAWARE_BOOTSTRAP_DATABASE",
 }
+BOOTSTRAP_PORT_ENV_VAR = "DATAWARE_BOOTSTRAP_PORT"
+
+
+def get_sqlserver_bootstrap_config() -> dict:
+    missing_vars = [
+        env_var
+        for env_var in BOOTSTRAP_ENV_VARS.values()
+        if not os.getenv(env_var)
+    ]
+    if missing_vars:
+        raise EnvironmentError(
+            "Faltan variables de entorno para la conexion bootstrap a DataWare: "
+            + ", ".join(missing_vars)
+        )
+
+    config = {
+        key: os.environ[env_var]
+        for key, env_var in BOOTSTRAP_ENV_VARS.items()
+    }
+
+    port = os.getenv(BOOTSTRAP_PORT_ENV_VAR)
+    if port:
+        config["port"] = int(port)
+
+    return config
 
 
 def get_sqlserver_bootstrap_connection():
-    return pymssql.connect(**SQLSERVER_DB_CONFIG)
+    return pymssql.connect(**get_sqlserver_bootstrap_config())
 
 
 def get_pipeline_settings(job_name: str = "default") -> dict:
@@ -72,6 +99,7 @@ def get_mysql_credentials(name: str = "mysql_tramites") -> dict:
     if row[4] is not None:
         result["port"] = int(row[4])
     return result
+
 
 def get_sqlserver_credentials(name: str = "sqlserver_dataware") -> dict:
     """Lee credenciales SQL Server desde dbo.connection_credentials en DataWare."""

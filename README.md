@@ -18,7 +18,7 @@ El script principal es `DataFlow_sitio_Formulario.py`. Lee la configuracion desd
 
 El proyecto usa un bootstrap minimo:
 
-1. `config_db.py` abre una conexion inicial a SQL Server DataWare con credenciales hardcodeadas.
+1. `config_db.py` abre una conexion inicial a SQL Server DataWare con credenciales leidas desde variables de entorno.
 2. Desde `dbo.pipeline_settings` lee `tabla_origen`, `tabla_destino` y `query_select`.
 3. Desde `dbo.connection_credentials` lee las credenciales activas de MySQL y SQL Server.
 4. `DataFlow_sitio_Formulario.py` conecta a MySQL, ejecuta el SELECT configurado y migra las filas a SQL Server.
@@ -50,6 +50,7 @@ DataFlow_sitio_Formulario.py
 - Acceso de red a SQL Server DataWare.
 - Acceso de red a MySQL `sitio`.
 - Permisos en SQL Server para leer configuracion, truncar e insertar en la tabla destino.
+- Variables de entorno bootstrap configuradas para leer settings y credenciales desde DataWare.
 - Dependencias:
 
 ```powershell
@@ -57,6 +58,36 @@ pip install -r requirements.txt
 ```
 
 `Generar_EXE.cmd` instala `pyinstaller` si no lo encuentra, pero `pyinstaller` no esta declarado en `requirements.txt`.
+
+## Variables de entorno bootstrap
+
+La primera conexion a SQL Server DataWare ya no usa credenciales hardcodeadas. `config_db.py` lee estos valores desde variables de entorno:
+
+- `DATAWARE_BOOTSTRAP_SERVER`
+- `DATAWARE_BOOTSTRAP_USER`
+- `DATAWARE_BOOTSTRAP_PASSWORD`
+- `DATAWARE_BOOTSTRAP_DATABASE`
+- `DATAWARE_BOOTSTRAP_PORT` opcional
+
+Ejemplo para la sesion actual de PowerShell:
+
+```powershell
+$env:DATAWARE_BOOTSTRAP_SERVER = "<servidor_sqlserver>"
+$env:DATAWARE_BOOTSTRAP_USER = "<usuario_bootstrap>"
+$env:DATAWARE_BOOTSTRAP_PASSWORD = "<password_bootstrap>"
+$env:DATAWARE_BOOTSTRAP_DATABASE = "<base_configuracion>"
+```
+
+Ejemplo para dejarlo persistente en el usuario de Windows:
+
+```powershell
+[Environment]::SetEnvironmentVariable("DATAWARE_BOOTSTRAP_SERVER", "<servidor_sqlserver>", "User")
+[Environment]::SetEnvironmentVariable("DATAWARE_BOOTSTRAP_USER", "<usuario_bootstrap>", "User")
+[Environment]::SetEnvironmentVariable("DATAWARE_BOOTSTRAP_PASSWORD", "<password_bootstrap>", "User")
+[Environment]::SetEnvironmentVariable("DATAWARE_BOOTSTRAP_DATABASE", "<base_configuracion>", "User")
+```
+
+Despues de configurar variables persistentes, abrir una nueva terminal para que PowerShell las tome.
 
 ## Parametro `job_name`
 
@@ -173,7 +204,7 @@ Durante la revision del proyecto se detectaron estos puntos:
 - El README anterior hablaba de `DataFlow Tramites DW`, pero el proyecto actual corresponde a consultas del Formulario 37 del sitio.
 - El README anterior indicaba ejecutar un nombre de script inexistente. El archivo real es `DataFlow_sitio_Formulario.py`.
 - El README anterior tenia caracteres rotos por encoding, por ejemplo textos de "Migracion" mal decodificados.
-- `config_db.py` usa credenciales bootstrap hardcodeadas (`Reporting/Reporting`). Es funcional para el esquema actual, pero no es ideal para produccion.
+- `config_db.py` usa variables de entorno para la conexion bootstrap a DataWare.
 - `config_db.py` tiene como default `get_mysql_credentials(name="mysql_tramites")`, aunque este pipeline llama explicitamente `mysql_sitio`.
 - `setup_dataware_tables.sql` contiene un `INSERT INTO dbo.pipeline_settings` activo. Si el registro ya existe, puede fallar por clave primaria duplicada.
 - `setup_dataware_tables.sql` tiene bloques de comentario de ejemplo que no estan completamente consistentes: hay un `/*` para credenciales MySQL y luego otro `/*` para SQL Server sin cerrar antes el primero.
@@ -184,6 +215,10 @@ Durante la revision del proyecto se detectaron estos puntos:
 - El repositorio no incluye un script DDL completo de creacion de `[dbo].[sitio_Formulario_37]`; solo se documenta/configura el pipeline.
 
 ## Troubleshooting
+
+### Error: `Faltan variables de entorno para la conexion bootstrap a DataWare`
+
+Configurar las variables `DATAWARE_BOOTSTRAP_SERVER`, `DATAWARE_BOOTSTRAP_USER`, `DATAWARE_BOOTSTRAP_PASSWORD` y `DATAWARE_BOOTSTRAP_DATABASE` en la maquina donde corre el proceso.
 
 ### Error: `String or binary data would be truncated`
 
@@ -207,15 +242,15 @@ TRUNCATE TABLE [dbo].[sitio_Formulario_37];
 
 ## Seguridad
 
-El proyecto guarda credenciales en base de datos y usa una conexion bootstrap hardcodeada. Para un uso productivo mas robusto, se recomienda:
+El proyecto guarda credenciales operativas en base de datos y usa variables de entorno para la conexion bootstrap. Para un uso productivo mas robusto, se recomienda:
 
-- Mover credenciales bootstrap a variables de entorno o a un secreto administrado.
+- Mover credenciales bootstrap a un secreto administrado cuando la infraestructura lo permita.
 - Encriptar o proteger la columna `password`.
 - Usar usuarios con permisos minimos necesarios.
 - Evitar documentar contrasenas reales en scripts versionados.
 
 ## Estado
 
-- Version documentacion: 2.3
+- Version documentacion: 2.4
 - Fecha revision: 2026-05-20
 - Estado: documentacion actualizada y alineada con los archivos presentes en el proyecto.
