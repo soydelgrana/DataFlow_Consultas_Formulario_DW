@@ -1,107 +1,87 @@
 # DataFlow Consultas Formulario DW
 
-Proceso ETL en Python para cargar en SQL Server DataWare la informacion del Formulario NN del sitio MySQL.
+Proceso ETL en Python para cargar respuestas del Formulario 37 del sitio MySQL en SQL Server DataWare.
 
-El script principal es `DataFlow_sitio_Formulario.py`. Lee la configuracion desde tablas en `DataWare`, ejecuta una consulta contra MySQL, limpia la tabla destino y recarga los datos en lotes.
+El punto de entrada es `DataFlow_sitio_Formulario.py`. El script lee la configuracion del pipeline desde DataWare, ejecuta un `SELECT` contra MySQL, limpia la tabla destino y recarga los datos en lotes.
 
-## Alcance actual
+## Alcance
 
 - Job por defecto: `37`
-- El `job_name` puede pasarse por parametro al ejecutar el script
-- Credenciales MySQL esperadas: `mysql_sitio`
-- Credenciales SQL Server esperadas: `sqlserver_dataware`
-- Tabla destino esperada: `[dbo].[sitio_Formulario_37]`
-- Script principal: `DataFlow_sitio_Formulario.py`
-- Recarga: completa, con `TRUNCATE TABLE` antes de insertar
+- Parametro opcional: `job_name`
+- Origen esperado: MySQL, credencial `mysql_sitio`
+- Destino esperado: SQL Server DataWare, credencial `sqlserver_dataware`
+- Tabla destino configurada: `[dbo].[sitio_Formulario_37]`
+- Tipo de carga: completa, con `TRUNCATE TABLE` antes de insertar
+- Batch de insercion: 1000 filas
 
-## Arquitectura
+## Archivos principales
 
-El proyecto usa un bootstrap minimo:
+- `DataFlow_sitio_Formulario.py`: ejecuta la migracion.
+- `config_db.py`: lee configuracion y credenciales desde DataWare.
+- `setup_dataware_tables.sql`: crea las tablas de configuracion y contiene un ejemplo para el job `37`.
+- `requirements.txt`: dependencias Python.
+- `Generar_EXE.cmd`: genera un ejecutable con PyInstaller en `Ejecutables\`.
 
-1. `config_db.py` abre una conexion inicial a SQL Server DataWare con credenciales leidas desde variables de entorno.
-2. Desde `dbo.pipeline_settings` lee `tabla_origen`, `tabla_destino` y `query_select`.
-3. Desde `dbo.connection_credentials` lee las credenciales activas de MySQL y SQL Server.
-4. `DataFlow_sitio_Formulario.py` conecta a MySQL, ejecuta el SELECT configurado y migra las filas a SQL Server.
-
-Flujo resumido:
+## Flujo
 
 ```text
 DataFlow_sitio_Formulario.py
   -> config_db.py
-  -> DataWare bootstrap
+  -> variables de entorno bootstrap
+  -> SQL Server DataWare
   -> dbo.pipeline_settings
   -> dbo.connection_credentials
   -> MySQL sitio
-  -> SQL Server DataWare
-  -> TRUNCATE + INSERT por lotes
+  -> TRUNCATE + INSERT en SQL Server DataWare
 ```
-
-## Archivos
-
-- `DataFlow_sitio_Formulario.py`: ETL principal del Formulario 37.
-- `config_db.py`: funciones para leer configuracion y credenciales desde DataWare.
-- `setup_dataware_tables.sql`: DDL y ejemplos de configuracion para `pipeline_settings` y `connection_credentials`.
-- `requirements.txt`: dependencias Python.
-- `Generar_EXE.cmd`: helper para generar un ejecutable con PyInstaller.
 
 ## Requisitos
 
 - Python 3.8 o superior.
 - Acceso de red a SQL Server DataWare.
-- Acceso de red a MySQL `sitio`.
-- Permisos en SQL Server para leer configuracion, truncar e insertar en la tabla destino.
-- Variables de entorno bootstrap configuradas para leer settings y credenciales desde DataWare.
-- Dependencias:
+- Acceso de red a MySQL sitio.
+- Permisos para leer `dbo.pipeline_settings` y `dbo.connection_credentials`.
+- Permisos para ejecutar `TRUNCATE TABLE` e insertar en la tabla destino.
+- Dependencias instaladas:
 
 ```powershell
 pip install -r requirements.txt
 ```
 
-`Generar_EXE.cmd` instala `pyinstaller` si no lo encuentra, pero `pyinstaller` no esta declarado en `requirements.txt`.
+`Generar_EXE.cmd` instala `pyinstaller` si no lo encuentra. PyInstaller no esta incluido en `requirements.txt` porque solo se necesita para empaquetar.
 
 ## Variables de entorno bootstrap
 
-La primera conexion a SQL Server DataWare ya no usa credenciales hardcodeadas. `config_db.py` lee estos valores desde variables de entorno:
+La primera conexion a DataWare se toma desde variables de entorno. Estas credenciales solo se usan para leer la configuracion y las credenciales operativas guardadas en DataWare.
+
+Variables requeridas:
 
 - `DATAWARE_BOOTSTRAP_SERVER`
 - `DATAWARE_BOOTSTRAP_USER`
 - `DATAWARE_BOOTSTRAP_PASSWORD`
 - `DATAWARE_BOOTSTRAP_DATABASE`
-- `DATAWARE_BOOTSTRAP_PORT` opcional
 
-..\set-dataware-system-env.ps1 `
-  -BootstrapServer "10.240.89.145" `
-  -BootstrapUser "Reporting" `
-  -BootstrapPassword "Reporting" `
-  -BootstrapDatabase "DataWare"
+Variable opcional:
 
+- `DATAWARE_BOOTSTRAP_PORT`
 
-
-Despues de configurar variables persistentes, abrir una nueva terminal para que PowerShell las tome.
-
-## Parametro `job_name`
-
-`DataFlow_sitio_Formulario.py` recibe un parametro posicional opcional `job_name`.
-Ese valor se usa para leer la configuracion desde `dbo.pipeline_settings`:
-
-```python
-get_pipeline_settings(job_name=job_name)
-```
-
-Si no se informa el parametro, el script usa `37` como valor por defecto.
-
-Ejemplos:
+Ejemplo de configuracion para la sesion actual de PowerShell:
 
 ```powershell
-python DataFlow_sitio_Formulario.py 37
-python DataFlow_sitio_Formulario.py
+$env:DATAWARE_BOOTSTRAP_SERVER = "<servidor>"
+$env:DATAWARE_BOOTSTRAP_USER = "<usuario>"
+$env:DATAWARE_BOOTSTRAP_PASSWORD = "<password>"
+$env:DATAWARE_BOOTSTRAP_DATABASE = "DataWare"
+$env:DATAWARE_BOOTSTRAP_PORT = "1433"
 ```
+
+Si las variables se configuran de forma persistente en Windows, abrir una nueva terminal antes de ejecutar el proceso.
 
 ## Configuracion en DataWare
 
 ### `dbo.pipeline_settings`
 
-Para el job por defecto, el script busca este registro:
+El script busca la configuracion por `job_name`:
 
 ```sql
 SELECT tabla_origen, tabla_destino, query_select
@@ -109,16 +89,16 @@ FROM dbo.pipeline_settings
 WHERE job_name = '37';
 ```
 
-Campos relevantes:
+Campos usados:
 
-- `job_name`: nombre del job recibido por parametro. Para el caso actual: `37`.
-- `tabla_origen`: referencia informativa del origen, por ejemplo `sitio.solicitudes`.
-- `tabla_destino`: tabla destino usada en el `TRUNCATE` e `INSERT`, por ejemplo `[dbo].[sitio_Formulario_37]`.
-- `query_select`: SELECT completo que se ejecuta en MySQL.
+- `job_name`: identificador del pipeline. Por defecto, `37`.
+- `tabla_origen`: referencia informativa del origen.
+- `tabla_destino`: tabla usada en `TRUNCATE TABLE` e `INSERT`.
+- `query_select`: consulta completa que se ejecuta en MySQL.
 
 ### `dbo.connection_credentials`
 
-El script busca dos registros activos:
+El proceso espera dos registros activos:
 
 ```sql
 -- MySQL origen
@@ -132,17 +112,17 @@ connection_type = 'sqlserver'
 activo = 1
 ```
 
-Para SQL Server destino, el usuario debe tener permisos suficientes sobre la tabla destino. En particular, la migracion ejecuta `TRUNCATE TABLE`, que requiere permisos elevados sobre la tabla.
+Para SQL Server destino, el usuario debe tener permisos suficientes sobre la tabla configurada en `tabla_destino`.
 
-## Ejecucion
+## Preparacion inicial
 
-1. Preparar las tablas de configuracion en DataWare:
+1. Ejecutar el script de setup en la base DataWare:
 
 ```powershell
-sqlcmd -S 10.240.89.145 -U Reporting -P Reporting -d DataWare -i setup_dataware_tables.sql
+sqlcmd -S <servidor> -U <usuario> -P <password> -d DataWare -i setup_dataware_tables.sql
 ```
 
-2. Verificar que existan los registros de configuracion:
+2. Verificar la configuracion:
 
 ```sql
 SELECT * FROM dbo.pipeline_settings WHERE job_name = '37';
@@ -155,17 +135,21 @@ SELECT * FROM dbo.connection_credentials WHERE name IN ('mysql_sitio', 'sqlserve
 pip install -r requirements.txt
 ```
 
-4. Ejecutar la migracion:
+## Ejecucion
+
+Ejecutar con el job por defecto:
+
+```powershell
+python DataFlow_sitio_Formulario.py
+```
+
+Ejecutar indicando el job:
 
 ```powershell
 python DataFlow_sitio_Formulario.py 37
 ```
 
-Tambien se puede omitir el parametro cuando se quiere usar el job por defecto:
-
-```powershell
-python DataFlow_sitio_Formulario.py
-```
+El proceso imprime logs con fecha y hora para la conexion, ejecucion del `SELECT`, limpieza de destino e insercion por lotes.
 
 ## Generar EXE
 
@@ -181,66 +165,70 @@ El ejecutable se genera en:
 Ejecutables\DataFlow_sitio_Formulario.exe
 ```
 
+Para ejecutar el EXE, la maquina tambien debe tener configuradas las variables de entorno bootstrap y conectividad hacia MySQL y SQL Server.
+
 ## Comportamiento transaccional
 
-El script hace el `TRUNCATE TABLE` y los inserts dentro de la misma conexion SQL Server. El `commit()` se ejecuta al final de la carga. Si ocurre un error de SQL Server o un error general, se intenta ejecutar `rollback()`.
+El script abre una conexion a SQL Server, ejecuta `TRUNCATE TABLE`, inserta los datos por lotes y hace `commit()` al final.
 
-Esto reduce el riesgo de dejar una carga parcial, aunque el comportamiento exacto de `TRUNCATE` dentro de transacciones depende de la base y los permisos. Se recomienda probar siempre en un ambiente controlado antes de correr contra produccion.
+Si ocurre un error de SQL Server o un error general, intenta ejecutar `rollback()`. Se recomienda probar los permisos y el comportamiento del `TRUNCATE` en un ambiente controlado antes de correr contra produccion.
 
-## Problemas conocidos e inconsistencias detectadas
+## Consideraciones del script SQL
 
-Durante la revision del proyecto se detectaron estos puntos:
-
-- El README anterior hablaba de `DataFlow Tramites DW`, pero el proyecto actual corresponde a consultas del Formulario 37 del sitio.
-- El README anterior indicaba ejecutar un nombre de script inexistente. El archivo real es `DataFlow_sitio_Formulario.py`.
-- El README anterior tenia caracteres rotos por encoding, por ejemplo textos de "Migracion" mal decodificados.
-- `config_db.py` usa variables de entorno para la conexion bootstrap a DataWare.
-- `config_db.py` tiene como default `get_mysql_credentials(name="mysql_tramites")`, aunque este pipeline llama explicitamente `mysql_sitio`.
-- `setup_dataware_tables.sql` contiene un `INSERT INTO dbo.pipeline_settings` activo. Si el registro ya existe, puede fallar por clave primaria duplicada.
-- `setup_dataware_tables.sql` tiene bloques de comentario de ejemplo que no estan completamente consistentes: hay un `/*` para credenciales MySQL y luego otro `/*` para SQL Server sin cerrar antes el primero.
-- En `setup_dataware_tables.sql`, la tabla `connection_credentials` define `password NVARCHAR(50)`. Puede ser corto para contrasenas largas o secretos futuros.
-- La consulta de ejemplo castea respuestas a `CHAR(255)`. Para campos de texto libre con acentos, signos Unicode o emojis, conviene revisar el tipo destino y considerar `NVARCHAR(MAX)` en columnas narrativas.
-- `TABLA_ORIGEN` se lee en `DataFlow_sitio_Formulario.py`, pero actualmente no se usa en la logica.
-- `Generar_EXE.cmd` copia `config.ini` si existe, pero el proyecto actual no usa `config.ini`.
-- El repositorio no incluye un script DDL completo de creacion de `[dbo].[sitio_Formulario_37]`; solo se documenta/configura el pipeline.
+- `setup_dataware_tables.sql` contiene un `INSERT` activo para `dbo.pipeline_settings` con `job_name = '37'`. Si el registro ya existe, SQL Server puede devolver error por clave primaria duplicada.
+- Los `INSERT` de credenciales estan pensados como ejemplo. Revisar los bloques de comentario del script antes de descomentarlos y proteger los valores antes de usarlos en ambientes productivos.
+- La columna `password` de `dbo.connection_credentials` esta definida como `NVARCHAR(50)`. Si se usan secretos mas largos, ampliar el tipo.
+- La consulta de ejemplo castea respuestas a `CHAR(255)`. Si hay textos libres extensos o caracteres especiales, revisar la definicion de la tabla destino.
+- El repositorio no incluye el DDL completo de `[dbo].[sitio_Formulario_37]`; esa tabla debe existir antes de ejecutar la carga.
 
 ## Troubleshooting
 
-### Error: `Faltan variables de entorno para la conexion bootstrap a DataWare`
+### Faltan variables de entorno bootstrap
 
-Configurar las variables `DATAWARE_BOOTSTRAP_SERVER`, `DATAWARE_BOOTSTRAP_USER`, `DATAWARE_BOOTSTRAP_PASSWORD` y `DATAWARE_BOOTSTRAP_DATABASE` en la maquina donde corre el proceso.
+Configurar:
 
-### Error: `String or binary data would be truncated`
+```text
+DATAWARE_BOOTSTRAP_SERVER
+DATAWARE_BOOTSTRAP_USER
+DATAWARE_BOOTSTRAP_PASSWORD
+DATAWARE_BOOTSTRAP_DATABASE
+```
 
-La tabla destino tiene una columna mas corta que el dato recibido. Revisar la columna indicada por SQL Server y ampliar el tipo, por ejemplo a `NVARCHAR(MAX)` si es texto libre.
+### No se encontraron settings para el job
 
-### Error: `No se encontraron settings para job_name=<job_name>`
+Verificar que exista una fila en `dbo.pipeline_settings` para el `job_name` usado al ejecutar el script.
 
-Falta el registro correspondiente en `dbo.pipeline_settings`, se paso un `job_name` incorrecto o se esta consultando otra base DataWare.
+### No se encontraron credenciales MySQL o SQL Server
 
-### Error: `No se encontraron credenciales MySQL para name=mysql_sitio`
+Verificar que existan registros activos en `dbo.connection_credentials` con los nombres esperados:
 
-Falta el registro activo en `dbo.connection_credentials`.
+```text
+mysql_sitio
+sqlserver_dataware
+```
 
 ### Error de permisos al truncar
 
-El usuario configurado como `sqlserver_dataware` necesita permisos para ejecutar:
+El usuario configurado como `sqlserver_dataware` debe poder ejecutar:
 
 ```sql
 TRUNCATE TABLE [dbo].[sitio_Formulario_37];
 ```
 
+### String or binary data would be truncated
+
+La tabla destino tiene una columna mas corta que el dato recibido desde MySQL. Revisar la columna reportada por SQL Server y ampliar el tipo si corresponde.
+
 ## Seguridad
 
-El proyecto guarda credenciales operativas en base de datos y usa variables de entorno para la conexion bootstrap. Para un uso productivo mas robusto, se recomienda:
-
-- Mover credenciales bootstrap a un secreto administrado cuando la infraestructura lo permita.
-- Encriptar o proteger la columna `password`.
+- Evitar versionar contrasenas reales.
 - Usar usuarios con permisos minimos necesarios.
-- Evitar documentar contrasenas reales en scripts versionados.
+- Proteger las credenciales guardadas en `dbo.connection_credentials`.
+- Preferir un gestor de secretos cuando la infraestructura lo permita.
+- Revisar logs y permisos antes de ejecutar el proceso en produccion.
 
 ## Estado
 
-- Version documentacion: 2.4
-- Fecha revision: 2026-05-20
-- Estado: documentacion actualizada y alineada con los archivos presentes en el proyecto.
+- Documentacion actualizada: 2026-05-22
+- Script principal revisado: `DataFlow_sitio_Formulario.py`
+- Estado: README alineado con los archivos presentes en el proyecto.
