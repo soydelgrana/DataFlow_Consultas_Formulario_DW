@@ -69,23 +69,13 @@ La primera conexion a SQL Server DataWare ya no usa credenciales hardcodeadas. `
 - `DATAWARE_BOOTSTRAP_DATABASE`
 - `DATAWARE_BOOTSTRAP_PORT` opcional
 
-Ejemplo para la sesion actual de PowerShell:
+..\set-dataware-system-env.ps1 `
+  -BootstrapServer "10.240.89.145" `
+  -BootstrapUser "Reporting" `
+  -BootstrapPassword "Reporting" `
+  -BootstrapDatabase "DataWare"
 
-```powershell
-$env:DATAWARE_BOOTSTRAP_SERVER = "<servidor_sqlserver>"
-$env:DATAWARE_BOOTSTRAP_USER = "<usuario_bootstrap>"
-$env:DATAWARE_BOOTSTRAP_PASSWORD = "<password_bootstrap>"
-$env:DATAWARE_BOOTSTRAP_DATABASE = "<base_configuracion>"
-```
 
-Ejemplo para dejarlo persistente en el usuario de Windows:
-
-```powershell
-[Environment]::SetEnvironmentVariable("DATAWARE_BOOTSTRAP_SERVER", "<servidor_sqlserver>", "User")
-[Environment]::SetEnvironmentVariable("DATAWARE_BOOTSTRAP_USER", "<usuario_bootstrap>", "User")
-[Environment]::SetEnvironmentVariable("DATAWARE_BOOTSTRAP_PASSWORD", "<password_bootstrap>", "User")
-[Environment]::SetEnvironmentVariable("DATAWARE_BOOTSTRAP_DATABASE", "<base_configuracion>", "User")
-```
 
 Despues de configurar variables persistentes, abrir una nueva terminal para que PowerShell las tome.
 
