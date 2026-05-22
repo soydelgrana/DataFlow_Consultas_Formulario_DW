@@ -6,7 +6,7 @@ if "%~1"=="" (
     echo   Generar_EXE.cmd archivo.py
     echo.
     echo Ejemplo:
-    echo   Generar_EXE.cmd DF_base_Tabla_DW.py
+    echo   .\Generar_EXE.cmd DataFlow_sitio_Formulario.py
     pause
     exit /b 1
 )
